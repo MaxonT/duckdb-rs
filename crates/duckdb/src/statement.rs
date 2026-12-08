@@ -32,7 +32,39 @@ pub struct Statement<'conn> {
     pub(crate) stmt: RawStatement,
 }
 
+/// The kind of result returned by an executed statement.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum ResultType {
+    /// DuckDB could not determine the result kind, or returned an unknown kind.
+    Invalid,
+    /// The result contains a count of changed rows.
+    ChangedRows,
+    /// The statement does not return a result.
+    Nothing,
+    /// The result contains query rows.
+    QueryResult,
+}
+
+impl From<ffi::duckdb_result_type> for ResultType {
+    fn from(value: ffi::duckdb_result_type) -> Self {
+        match value {
+            ffi::duckdb_result_type_DUCKDB_RESULT_TYPE_CHANGED_ROWS => Self::ChangedRows,
+            ffi::duckdb_result_type_DUCKDB_RESULT_TYPE_NOTHING => Self::Nothing,
+            ffi::duckdb_result_type_DUCKDB_RESULT_TYPE_QUERY_RESULT => Self::QueryResult,
+            _ => Self::Invalid,
+        }
+    }
+}
+
 impl Statement<'_> {
+    /// Returns the kind of the current executed result, or `None` before
+    /// execution or after an execution failure. Binding failures do not clear
+    /// an earlier result. This information is unavailable before execution.
+    pub fn result_type(&self) -> Option<ResultType> {
+        self.stmt.result_type()
+    }
+
     /// Returns DuckDB's classification of this statement, available before execution.
     ///
     /// DuckDB may rewrite SQL during preparation. For example, `SHOW TABLES` and

@@ -139,7 +139,10 @@ impl StatementCache {
         let trimmed = sql.trim();
         let mut cache = self.0.borrow_mut();
         let stmt = match cache.remove(trimmed) {
-            Some(raw_stmt) => Ok(Statement::new(conn, raw_stmt)),
+            Some(mut raw_stmt) => {
+                raw_stmt.hide_cached_result_type();
+                Ok(Statement::new(conn, raw_stmt))
+            }
             None => conn.prepare(trimmed),
         };
         stmt.map(|mut stmt| {

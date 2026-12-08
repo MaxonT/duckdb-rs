@@ -83,6 +83,7 @@ pub use crate::{
     params::{Params, ParamsFromIter, params_from_iter},
     progress::{ProgressHandle, QueryProgress},
     row::{AndThenRows, Map, MappedRows, Row, RowIndex, Rows},
+    statement::ResultType,
     statement::Statement,
     statement_type::StatementType,
     transaction::{DropBehavior, Transaction},

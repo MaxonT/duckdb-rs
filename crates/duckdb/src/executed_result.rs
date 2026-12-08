@@ -52,6 +52,10 @@ struct ResultColumn {
 }
 
 impl ExecutedResult {
+    pub(crate) fn result_type(&self) -> crate::ResultType {
+        unsafe { ffi::duckdb_result_return_type(self.result.as_handle()) }.into()
+    }
+
     /// Takes ownership of a DuckDB result.
     ///
     /// # Safety

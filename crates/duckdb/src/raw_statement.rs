@@ -26,6 +26,7 @@ use polars_core::utils::arrow as polars_arrow;
 pub struct RawStatement {
     ptr: ffi::duckdb_prepared_statement,
     result: Option<ExecutedResult>,
+    result_type_visible: bool,
     // Cached SQL (trimmed) that we use as the key when we're in the statement
     // cache. This is None for statements which didn't come from the statement
     // cache.
@@ -45,6 +46,7 @@ impl RawStatement {
         Self {
             ptr: stmt,
             result: None,
+            result_type_visible: false,
             statement_cache_key: None,
         }
     }
@@ -165,6 +167,7 @@ impl RawStatement {
 
             let rows_changed = ffi::duckdb_rows_changed(&mut out);
             self.result = Some(ExecutedResult::new(out)?);
+            self.result_type_visible = true;
             Ok(rows_changed as usize)
         }
     }
@@ -178,6 +181,7 @@ impl RawStatement {
             let rc = ffi::duckdb_execute_prepared_streaming(self.ptr, &mut out);
             result_from_duckdb_result(rc, &mut out)?;
             self.result = Some(ExecutedResult::new(out)?);
+            self.result_type_visible = true;
 
             Ok(())
         }
@@ -186,6 +190,11 @@ impl RawStatement {
     #[inline]
     pub fn reset_result(&mut self) {
         self.result = None;
+        self.result_type_visible = false;
+    }
+
+    pub(crate) fn hide_cached_result_type(&mut self) {
+        self.result_type_visible = false;
     }
 
     #[inline]
@@ -235,6 +244,12 @@ impl RawStatement {
 
     pub(crate) fn statement_type(&self) -> StatementType {
         unsafe { ffi::duckdb_prepared_statement_type(self.ptr) }.into()
+    }
+
+    pub(crate) fn result_type(&self) -> Option<crate::ResultType> {
+        self.result_type_visible
+            .then(|| self.result.as_ref().map(ExecutedResult::result_type))
+            .flatten()
     }
 
     fn is_dml_statement(&self) -> bool {
